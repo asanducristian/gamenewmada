@@ -24,6 +24,9 @@ function createInitialState() {
     beerId: 0,
     previousLaneIndex: -1,
     isPaused: false,
+    isStageTransitioning: false,
+    stageTransitionTimer: 0,
+    stageIndex: 0,
   };
 }
 
@@ -53,6 +56,7 @@ function Game({ screen, onGameOver }) {
     stageIndex: 0,
     stageName: 'stage1',
     isPaused: false,
+    isStageTransitioning: false,
   }));
   const [viewportStyle, setViewportStyle] = useState({
     transform: 'translate(0px, 0px) scale(1)',
@@ -68,6 +72,7 @@ function Game({ screen, onGameOver }) {
       stageIndex: 0,
       stageName: 'stage1',
       isPaused: false,
+      isStageTransitioning: false,
     });
   }, []);
 
@@ -118,6 +123,9 @@ function Game({ screen, onGameOver }) {
 
     if (screen === 'playing' && togglePressed && !pauseLatchRef.current) {
       pauseLatchRef.current = true;
+      if (gameStateRef.current.isStageTransitioning) {
+        return;
+      }
       gameStateRef.current.isPaused = !gameStateRef.current.isPaused;
       setRenderState((current) => ({
         ...current,
@@ -133,9 +141,12 @@ function Game({ screen, onGameOver }) {
   useEffect(() => {
     if (screen !== 'playing') {
       gameStateRef.current.isPaused = false;
+      gameStateRef.current.isStageTransitioning = false;
+      gameStateRef.current.stageTransitionTimer = 0;
       setRenderState((current) => ({
         ...current,
         isPaused: false,
+        isStageTransitioning: false,
       }));
     }
   }, [screen]);
@@ -176,7 +187,26 @@ function Game({ screen, onGameOver }) {
     (delta, elapsed) => {
       const state = gameStateRef.current;
 
-      if (screen !== 'playing' || state.isPaused) {
+      if (screen !== 'playing') {
+        return;
+      }
+
+      if (state.isStageTransitioning) {
+        state.stageTransitionTimer -= delta;
+
+        if (state.stageTransitionTimer <= 0) {
+          state.isStageTransitioning = false;
+          state.stageTransitionTimer = 0;
+          setRenderState((current) => ({
+            ...current,
+            isStageTransitioning: false,
+          }));
+        }
+
+        return;
+      }
+
+      if (state.isPaused) {
         return;
       }
 
@@ -266,12 +296,31 @@ function Game({ screen, onGameOver }) {
           stageIndex: getStageIndex(state.score),
           stageName: getStageName(state.score),
           isPaused: false,
+          isStageTransitioning: false,
         });
         onGameOver(state.score);
         return;
       }
 
       const stageIndex = getStageIndex(state.score);
+      const stageChanged = stageIndex !== state.stageIndex;
+
+      if (stageChanged) {
+        state.stageIndex = stageIndex;
+        state.isStageTransitioning = true;
+        state.stageTransitionTimer = GAME_CONFIG.stageTransitionDuration;
+        setRenderState({
+          score: state.score,
+          lives: state.lives,
+          beers: [...state.beers],
+          playerX: state.playerX,
+          stageIndex,
+          stageName: getStageName(state.score),
+          isPaused: false,
+          isStageTransitioning: true,
+        });
+        return;
+      }
 
       if (scoreChanged || livesChanged || horizontalInput !== 0 || state.beers.length > 0) {
         setRenderState({
@@ -282,6 +331,7 @@ function Game({ screen, onGameOver }) {
           stageIndex,
           stageName: getStageName(state.score),
           isPaused: state.isPaused,
+          isStageTransitioning: false,
         });
         return;
       }
@@ -292,6 +342,7 @@ function Game({ screen, onGameOver }) {
         playerX: state.playerX,
         stageIndex,
         stageName: getStageName(state.score),
+        isStageTransitioning: false,
       }));
     },
     screen === 'playing',
@@ -308,7 +359,7 @@ function Game({ screen, onGameOver }) {
               score={renderState.score}
               lives={renderState.lives}
               stageName={renderState.stageName}
-              isPaused={renderState.isPaused}
+              isPaused={renderState.isPaused || renderState.isStageTransitioning}
             />
 
             <div
@@ -376,10 +427,14 @@ function Game({ screen, onGameOver }) {
                   />
                 </div>
 
-                {renderState.isPaused && screen === 'playing' && (
+                {(renderState.isPaused || renderState.isStageTransitioning) && screen === 'playing' && (
                   <div className="pause-banner">
-                    <strong>Paused</strong>
-                    <span>Press P or Escape to continue</span>
+                    <strong>{renderState.isStageTransitioning ? renderState.stageName : 'Paused'}</strong>
+                    <span>
+                      {renderState.isStageTransitioning
+                        ? 'Stage changed. Resuming shortly.'
+                        : 'Press P or Escape to continue'}
+                    </span>
                   </div>
                 )}
               </div>

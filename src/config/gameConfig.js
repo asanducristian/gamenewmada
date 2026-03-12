@@ -30,6 +30,7 @@ export const GAME_CONFIG = {
     timeWeight: 0.015,
     rampCap: 1,
   },
+  stageTransitionDuration: 2,
   stageMilestones: [0, 10, 20, 30],
 };
 
@@ -47,6 +48,11 @@ export const ASSET_PATHS = {
     catch: '/assets/sfx/catch.wav',
     miss: '/assets/sfx/miss.wav',
   },
+};
+
+export const ACCESS_CONFIG = {
+  sessionKey: 'beer-catch-access',
+  passwordHash: 'f873df7c610c58042bb66b2de18bb5f43be252f8c5d82acc3caaf21cc74c71e3'
 };
 
 export function getStageIndex(score) {
